@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>厕纸大逃亡</title>
+<meta name="claude:search" content="厕纸大逃亡 (Toilet Paper Escape) is a live-stream interactive 3D race game: two giant red and blue rolls of toilet paper barrel down a mountain, unrolling as they go. A host panel simulates chat messages, likes and gifts; viewers ride the rolls as little runners. Portrait, realistic look, with sushi, carpet and tape roll variants.">
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="labels"></canvas>
+    <div id="hud"></div>
+    <div id="wipe" aria-hidden="true"></div>
+    <div id="boot"><div class="bootroll"></div><b>厕纸大逃亡</b><p id="bootmsg">正在卷纸…</p></div>
+  </main>
+  <aside id="panel"></aside>
+</div>
+<button id="open" type="button">控制台</button>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -42,11 +42,19 @@ export class Roll {
     for (const x of [this.out, this.sides, this.core, this.filling]) { x.castShadow = x.receiveShadow = true; x.frustumCulled = false; this.spin.add(x) }
     this.up = 0; this.r0 = -1; this.sq = 0
     this.pos = new THREE.Vector3()
+    this.wetK = -1; this.base = new THREE.Color(); this.sideBase = new THREE.Color('#fff')
+  }
+  /** 淋湿：颜色变深、表面发亮 */
+  wet(k) {
+    if (Math.abs(k - this.wetK) < 0.01) return
+    this.wetK = k
+    this.mOut.color.copy(this.base).multiplyScalar(1 - k * 0.5); this.mSide.color.copy(this.sideBase).multiplyScalar(1 - k * 0.45)
+    this.mOut.roughness = lerp(this.rough, 0.22, k)
   }
   skin(kind) {
     const t = skinTex(kind, this.team.index), s = SURF[kind], tint = kind === 'paper' ? this.team.paper : '#ffffff'
     Object.assign(this.mOut, { map: t.map, normalMap: t.normal, roughness: s.rough, clearcoat: s.coat || 0, clearcoatRoughness: 0.15, sheen: s.sheen || 0, sheenRoughness: 0.6 })
-    this.mOut.normalScale.set(s.n, s.n); this.mOut.color.set(tint); this.mOut.sheenColor.set('#ffffff').multiplyScalar(0.35)
+    this.mOut.normalScale.set(s.n, s.n); this.mOut.color.set(tint); this.base.set(tint); this.rough = s.rough; this.wetK = 0; this.mSide.color.set('#fff'); this.mOut.sheenColor.set('#ffffff').multiplyScalar(0.35)
     Object.assign(this.mSide, { map: t.side, normalMap: t.sideNormal, roughness: Math.max(0.35, s.rough) })
     Object.assign(this.mCore, { map: t.core, normalMap: t.coreNormal, roughness: kind === 'sushi' ? 0.4 : 0.9 })
     for (const m of [this.mOut, this.mSide, this.mCore]) m.needsUpdate = true
@@ -96,7 +104,7 @@ export class Roll {
     this.sq = damp(this.sq, a.squash, 14, dt)
     toWorld(a.s, a.u, this.pos); this.pos.y = a.y
     this.root.position.copy(this.pos)
-    this.root.rotation.y = heading(a.s) + Math.atan2(a.du, Math.max(a.v, 6)) * 0.8
+    this.root.rotation.y = heading(a.s) + Math.atan2(a.du, Math.max(a.v, 6)) * 0.8 + a.yaw
     // 横向移动时微微侧倾
     this.root.rotation.z = (1 - this.up) * clamp(-a.du * 0.018, -0.1, 0.1)
     const rate = a.v / Math.max(a.r, 1)

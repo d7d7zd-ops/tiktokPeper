@@ -14,11 +14,12 @@ import { Roll } from './actors/roll.js'
 import { Ribbon } from './actors/ribbon.js'
 import { Riders, Spectators } from './actors/people.js'
 import { Cats } from './actors/cat.js'
+import { Gadgets } from './actors/gadgets.js'
 import { FX } from './actors/fx.js'
 import { Director } from './camera.js'
 import { Post } from './post.js'
 import { Audio } from './audio.js'
-import { Hud } from './ui/hud.js'
+import { Hud, esc } from './ui/hud.js'
 import { buildPanel } from './ui/panel.js'
 
 const $ = (id) => document.getElementById(id)
@@ -46,7 +47,7 @@ class Game {
     this.dir = new Director(); this.post = new Post(r, s, this.dir.cam); this.sky = new Sky(s)
     await nap('正在堆山…'); this.terrain = new Terrain(s)
     await nap('正在叫观众…'); this.fx = new FX(s); this.riders = new Riders(s); this.spect = new Spectators(s)
-    await nap('正在找猫…'); this.cats = new Cats(s, this.fx)
+    await nap('正在找猫…'); this.cats = new Cats(s, this.fx); this.gadgets = new Gadgets(s, this.fx); this.giver = {}
     await nap('正在装马桶圈…'); this.gates = new Gates(s); this.smash = new Smashables(s, this.fx)
     this.rolls = TEAM.map((t, i) => new Roll(s, { ...t, index: i })); this.ribbons = TEAM.map((t, i) => new Ribbon(s, { ...t, index: i }))
     this.crowd = new Crowd((e) => this.input(e))
@@ -114,7 +115,8 @@ class Game {
     if (ev.type === 'like') { race.like(p.team, n); p.score += n * 0.1 }
     if (ev.type === 'gift' && GIFTS[ev.gift]) {
       p.score += GIFTS[ev.gift].points * n
-      race.gift(p.team, ev.gift, n); this.riders.cheer(p); this.hud.gift(p, ev.gift, n)
+      this.giver[ev.gift + p.team] = esc([...p.name].slice(0, 10).join(''))
+      this.riders.cheer(p); this.riders.hero(p, ev.gift === 'small' ? 2.5 : 8); race.gift(p.team, ev.gift, n); this.hud.gift(p, ev.gift, n)
     }
   }
   /** 控制台按钮：找一名该队观众来做这件事 */
@@ -143,14 +145,25 @@ class Game {
     const h = this.hud, L = h.L, A = this.audio, n = (t) => h.team(t), cls = (t) => 't' + t, D = this.dir
     const roll = (t) => this.v.copy(this.rolls[t].root.position)
     const safe = this.phase === 'race' && !this.race.over
+    // 帮自己的礼物记在本队名下，坑人的记在对面名下
+    const by = (tier, t) => this.giver[tier + t] || L.you
+    const show = (t, sec) => { if (safe && D.focusT === null) D.cut(t ? 'front' : 'frontR', sec, t, false) }
     switch (e) {
       case 'start': h.count(L.go); A.play('go'); D.kick(0.5); break
       case 'gift':
-        A.play(d.tier === 'mid' ? 'small' : d.tier)
+        A.play(d.tier === 'big' || d.tier === 'chili' || d.tier === 'cloud' ? d.tier : 'small')
         if (d.tier === 'small') this.fx.burst(d.team, roll(d.team), this.race.teams[d.team].v, 14, 0.7)
-        if (d.tier === 'big') { h.call(L.bigCall(n(d.team)), cls(d.team), 2, 4); this.fx.burst(d.team, roll(d.team), this.race.teams[d.team].v, 60, 1.4); D.kick(1); this.flash = 0.35; if (safe) D.cut('low', 4, null, false); this.riders.bounce(d.team, 1.4) }
+        if (d.tier === 'chili') { h.call([...L.chiliCall(n(d.team)), L.thanks(by('chili', d.team))], cls(d.team), 1.9, 2); D.kick(0.6); show(d.team, 3) }
+        if (d.tier === 'cloud') { h.call([...L.cloudCall(n(1 - d.team)), L.from(by('cloud', d.team))], 'g', 1.9, 2); show(1 - d.team, 3.4) }
+        if (d.tier === 'big') { h.call([...L.bigCall(n(d.team)), L.thanks(by('big', d.team))], cls(d.team), 2, 4); this.fx.burst(d.team, roll(d.team), this.race.teams[d.team].v, 60, 1.4); D.kick(1); this.flash = 0.35; if (safe) D.cut('low', 4, null, false); this.riders.bounce(d.team, 1.4) }
         break
-      case 'cat': A.play('cat'); h.call(L.cat(n(d.team)), 'g', 1.9, 2); if (safe && D.focusT === null) D.cut(Math.random() < 0.5 ? 'front' : 'frontR', 3.4, d.team, false); break
+      case 'cat': A.play('cat'); h.call([L.cat(n(d.team))[0], L.from(by('mid', 1 - d.team))], 'g', 1.9, 2); if (safe && D.focusT === null) D.cut(Math.random() < 0.5 ? 'front' : 'frontR', 3.4, d.team, false); break
+      case 'delta': h.delta(d.team, d.v); break
+      case 'bananaThrow': A.play('throw'); break
+      case 'slip': A.play('slip'); h.call([...L.slip(n(d.team)), L.from(by('banana', 1 - d.team))], 'g', 1.5, 1); this.riders.bounce(d.team, 1.1); this.fx.burst(d.team, roll(d.team), this.race.teams[d.team].v, 16, 1); D.kick(0.35); break
+      case 'plungerShot': A.play('throw'); show(1 - d.team, 2.6); break
+      case 'plungerHit': A.play('suck'); h.call([...L.plungerHit(n(d.team)), L.from(by('plunger', 1 - d.team))], 'g', 1.6, 2); this.race.teams[d.team].squash = 0.35; break
+      case 'plungerPop': A.play('pop'); D.kick(0.5); this.fx.burst(1 - d.team, roll(1 - d.team), this.race.teams[1 - d.team].v, 40, 1.1); this.riders.bounce(1 - d.team, 0.9); break
       case 'crush': A.play('crush'); h.call(L.crush(n(d.victim)), cls(d.team), 1.7, 3); D.kick(1.3); this.fx.burst(d.victim, roll(d.victim), 18, 50, 1.2); this.fx.ring(roll(d.victim), 1); this.riders.bounce(d.victim, 1.5); break
       case 'clash': A.play('crush'); h.call(L.clash, 'g', 1.7, 3); D.kick(1.5); for (const t of [0, 1]) { this.fx.burst(t, roll(t), 18, 36, 1.2); this.riders.bounce(t, 1) } break
       case 'core': A.play('core'); h.call(L.core(n(d.team)), cls(d.team), 2.3, 3); if (safe) D.cut(d.team ? 'front' : 'frontR', 3.6, d.team); this.riders.bounce(d.team, 1); break
@@ -209,7 +222,7 @@ class Game {
     }
     this.smash.update(race, wdt, (kind, t) => { this.audio.play('smash', 0.8); this.dir.kick(0.22); this.riders.bounce(t, 0.25) }, this.dir.cam.position)
     this.riders.update(race, this.rolls, wdt, this.time, this.phase)
-    this.cats.update(race, this.rolls, wdt, this.time)
+    this.cats.update(race, this.rolls, wdt, this.time); this.gadgets.update(race, this.rolls, wdt, this.time)
     this.dir.update(race, wdt, this.phase)
     this.fx.ambient(this.dir.cam.position, race.teams[0].v, wdt)
     this.fx.update(wdt, this.px)
@@ -225,7 +238,7 @@ class Game {
     this.sky.update(cam, D.focus, this.time, baseY(D.fs))
     this.r.info.reset()
     this.post.render(dt, this.time, clamp((v - 9) / 14) * (this.phase === 'race' ? 1 : 0.3), this.flash * 0.6)
-    this.hud.labels(this.riders, cam, this.W, this.H, Math.min(2, devicePixelRatio), this.phase)
+    this.hud.labels(this.riders, cam, this.W, this.H, Math.min(2, devicePixelRatio), this.phase, this.rolls, dt)
   }
   frameOnce(dt) { this.tickWorld(dt); this.render(dt) }
   layout() {

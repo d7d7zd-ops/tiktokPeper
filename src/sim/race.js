@@ -12,7 +12,8 @@ const freshTeam = (i) => ({
   hype: 0, pace: 0, wind: 0,
   stealVotes: 0, stealT: 0, stealCd: 6, stolen: 0,
   giantT: 0, crushCd: 0, stun: 0, squash: 0, cats: [], catQueue: 0,
-  hop: 0, finished: 0, load: 0, form: 0, catLoad: 0, lastPaperWarn: 1, members: 0, coreTime: 0,
+  hop: 0, finished: 0, load: 0, form: 0, catLoad: 0, harm: 0,
+  peels: 0, peel: null, slipT: 0, slipLen: 1, yaw: 0, plungers: 0, plunger: null, chiliT: 0, cloudT: 0, soaked: 0, stealGot: 0, lastPaperWarn: 1, members: 0, coreTime: 0,
 })
 
 export class Race {
@@ -52,10 +53,15 @@ export class Race {
     // 礼物刷得越密，单个补纸越少：大直播间也保得住“会没纸”的悬念
     const soft = 1 / (1 + a.load * 0.22)
     a.load += count
-    if (tier === 'small') this.addPaper(i, g.paper * count * soft)
+    const plus = (n) => { const was = a.paper; this.addPaper(i, n); this.emit('delta', { team: i, v: a.paper - was }) }
+    if (tier === 'small') plus(g.paper * count * soft)
+    if (tier === 'banana') b.peels = Math.min(8, b.peels + count)
+    if (tier === 'plunger') a.plungers = Math.min(5, a.plungers + count)
+    if (tier === 'chili') a.chiliT = Math.min(20, a.chiliT + g.time * count)
+    if (tier === 'cloud') { b.cloudT = Math.min(20, b.cloudT + g.time * count / (1 + b.harm * 0.45)); b.harm++ }
     if (tier === 'mid') b.catQueue = Math.min(8, b.catQueue + count)
     if (tier === 'big') {
-      this.addPaper(i, g.paper * count * soft)
+      plus(g.paper * count * soft)
       a.giantT = Math.min(25, a.giantT + g.time * count)
       a.crushCd = 0
     }
@@ -65,6 +71,44 @@ export class Race {
   canSteal(i) {
     const a = this.teams[i], b = this.teams[1 - i], gap = b.s - a.s
     return gap > STEAL.minGap && gap < 150 && !a.finished && a.stealT <= 0 && a.stealCd <= 0 && a.giantT <= 0 && b.mode !== 'core'
+  }
+
+  /** 扣纸；滚动中的纸卷至少留一点，不会被礼物直接清零 */
+  lose(a, n) {
+    const real = Math.min(n, Math.max(0, a.paper - 0.015))
+    a.paper -= real
+    this.emit('delta', { team: a.i, v: -real })
+    return real
+  }
+  gadgets(a, b, dt) {
+    const G = GIFTS
+    a.harm *= Math.exp(-dt / 25)
+    a.chiliT = Math.max(0, a.chiliT - dt); a.cloudT = Math.max(0, a.cloudT - dt)
+    // 香蕉皮：一片一片来，刷得越密每次打滑越短
+    if (a.slipT > 0) {
+      a.slipT -= dt
+      const p = clamp(1 - a.slipT / a.slipLen)
+      a.yaw = a.slipT > 0 ? (p * p * (3 - 2 * p)) * Math.PI * 4 : 0
+    } else if (a.peels > 0 && !a.peel && !a.finished) { a.peels--; a.peel = { t: 0 }; this.emit('bananaThrow', { team: a.i }) }
+    if (a.peel && (a.peel.t += dt) >= G.banana.fly) {
+      a.peel = null
+      a.slipT = a.slipLen = Math.max(0.9, G.banana.slip / (1 + a.harm * 0.2)); a.harm += 0.5
+      this.emit('slip', { team: a.i })
+    }
+    // 皮搋子：飞过去、吸住、拔下来带走一截纸
+    if (!a.plunger && a.plungers > 0 && !a.finished) { a.plungers--; a.plunger = { t: 0, hit: false }; this.emit('plungerShot', { team: a.i }) }
+    if (a.plunger) {
+      const was = a.plunger.t, pop = G.plunger.time - 0.35
+      a.plunger.t += dt
+      if (!a.plunger.hit && a.plunger.t >= G.plunger.fly) { a.plunger.hit = true; this.emit('plungerHit', { team: b.i }) }
+      if (was < pop && a.plunger.t >= pop) {
+        const got = this.lose(b, G.plunger.steal / (1 + b.harm * 0.45)); b.harm++
+        const gain = Math.max(got, 0.03) // 对面没纸也不让人白送
+        this.addPaper(a.i, gain); a.stolen += got
+        this.emit('delta', { team: a.i, v: gain }); this.emit('plungerPop', { team: a.i })
+      }
+      if (a.plunger.t >= G.plunger.time) a.plunger = null
+    }
   }
 
   step(dt) {
@@ -98,6 +142,11 @@ export class Race {
         if (a.stealT > 0) target *= 1.03
         if (a.cats.length) target *= Math.pow(GIFTS.mid.slow, Math.min(2, a.cats.length))
         if (a.stun > 0) target *= 0.55
+        if (a.slipT > 0) target *= GIFTS.banana.slow
+        if (a.cloudT > 0) target *= GIFTS.cloud.slow
+        if (a.chiliT > 0) target *= GIFTS.chili.boost * (a.mode === 'core' ? 1.25 : 1)
+        if (a.plunger?.hit) target *= 1.12
+        if (b.plunger?.hit) target *= 0.82
         if (a.finished) target *= Math.max(0, 1 - (this.t - a.finished) * 0.62)
       }
       a.v = damp(a.v, target, this.t < 4 ? 1.1 : 2.2, dt)
@@ -108,8 +157,11 @@ export class Race {
         const rel = a.v / RACE.speed
         let use = RACE.burn * a.v * dt * Math.pow(Math.max(rel, 0.4), RACE.burnPow) * (1 + Math.max(0, a.paper - 0.55) * RACE.burnThick)
         if (a.giantT > 0) use *= 0.35
+        if (a.chiliT > 0) use *= GIFTS.chili.burn
         if (a.stealT > 0) use = 0
-        for (const c of a.cats) if (c.t > 0.7 && c.t < GIFTS.mid.catTime - 0.5) use += (GIFTS.mid.shred / (GIFTS.mid.catTime - 1.2)) * dt * c.k
+        for (const c of a.cats) if (c.t > 0.7 && c.t < GIFTS.mid.catTime - 0.5) { const n = (GIFTS.mid.shred / (GIFTS.mid.catTime - 1.2)) * dt * c.k; use += n; c.ate = (c.ate || 0) + n }
+        if (a.cloudT > 0) { use += GIFTS.cloud.soak * dt; a.soaked += GIFTS.cloud.soak * dt } // 泡烂的纸成片往下掉，每 2 秒报一次数
+        if (a.soaked > 0 && (a.cloudT <= 0 || a.soaked > GIFTS.cloud.soak * 2)) { this.emit('delta', { team: a.i, v: -a.soaked }); a.soaked = 0 }
         a.paper -= use
         for (const w of [0.3, 0.12]) if (a.paper < w && a.lastPaperWarn >= w) this.emit('low', { team: a.i, level: w })
         a.lastPaperWarn = a.paper
@@ -128,8 +180,10 @@ export class Race {
         a.catLoad++
         this.emit('cat', { team: a.i })
       }
-      for (const c of a.cats) c.t += dt
+      for (const c of a.cats) { c.t += dt; if (c.t >= GIFTS.mid.catTime && c.ate) this.emit('delta', { team: a.i, v: -c.ate }) }
       a.cats = a.cats.filter((c) => c.t < GIFTS.mid.catTime)
+
+      if (this.running) this.gadgets(a, b, dt)
 
       // 抢纸：落后的一方压到对面的纸带上，把它卷回来
       a.stealCd -= dt
@@ -146,8 +200,9 @@ export class Race {
           const got = STEAL.gain * dt
           this.addPaper(a.i, got)
           a.stolen += got
+          a.stealGot += got
         }
-        if (a.stealT <= 0 || gap < 7) { a.stealT = 0; a.stealCd = STEAL.cooldown }
+        if (a.stealT <= 0 || gap < 7) { a.stealT = 0; a.stealCd = STEAL.cooldown; this.emit('delta', { team: a.i, v: a.stealGot }); a.stealGot = 0 }
       }
 
       // 巨无霸碾压
@@ -156,7 +211,7 @@ export class Race {
         if (b.giantT > 0) { b.crushCd = 3.2; this.emit('clash', {}) }
         else {
           b.stun = 1.8; b.squash = 1
-          b.paper = Math.max(b.mode === 'core' ? 0 : 0.015, b.paper - 0.07)
+          this.lose(b, 0.07)
           this.emit('crush', { team: a.i, victim: b.i })
         }
       }

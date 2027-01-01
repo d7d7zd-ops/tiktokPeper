@@ -46,8 +46,8 @@ html,body{height:100%;background:#16181d;overflow:hidden;color:#fff;font:700 15p
 .mk.b span{transform:rotate(-45deg)}
 
 /* ---- 礼物说明 ---- */
-.legend{display:flex;justify-content:center;gap:calc(var(--u)*12);margin-top:calc(var(--u)*12);padding:0 calc(var(--u)*24)}
-.legend div{flex:1;display:flex;align-items:center;gap:calc(var(--u)*9);height:calc(var(--u)*68);padding:0 calc(var(--u)*12);background:rgba(14,16,22,.62);font-size:calc(var(--u)*27);line-height:1.1;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*12);margin-top:calc(var(--u)*12);padding:0 calc(var(--u)*24)}
+.legend div{display:flex;align-items:center;gap:calc(var(--u)*9);height:calc(var(--u)*68);padding:0 calc(var(--u)*12);background:rgba(14,16,22,.62);font-size:calc(var(--u)*27);line-height:1.1;white-space:nowrap}
 .legend svg{width:calc(var(--u)*48)!important;height:calc(var(--u)*48)!important;flex:none}
 
 /* ---- 各队功臣 ---- */

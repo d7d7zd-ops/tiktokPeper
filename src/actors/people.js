@@ -154,6 +154,7 @@ export class Riders {
   /** 把一队的人颠起来 */
   bounce(t, power) { for (const s of this.slots[t]) if (s) s.tv = Math.max(s.tv, power * (5 + Math.random() * 6)) }
   cheer(p) { const s = this.find(p); if (s) { s.tv = Math.max(s.tv, 5); s.flash = 2.5 } }
+  hero(p, sec) { const s = this.find(p); if (s) s.hero = sec }
   update(race, rolls, dt, t, phase) {
     const M = this.people.M
     for (let k = 0; k < 2; k++) {
@@ -180,7 +181,9 @@ export class Riders {
         this.v.set(lerp(rx, this.w.x, g), lerp(ry, roadY(gs), g) + s.toss + drop + arcUp, lerp(rz, this.w.z, g))
         const air = s.toss > 0.35 || drop > 0.1 || (g > 0.1 && g < 0.9)
         this.e.set(lerp(arc * 0.35, 0, g) + (air ? Math.sin(t * 9 + id) * 0.35 : 0), h + (s.jit - 0.5) * 0.35, air ? Math.cos(t * 8 + id) * 0.3 : 0)
-        const size = 2.25 * (s.age < 0.3 ? s.age / 0.3 : 1)
+        // 刚送礼的人会变大一阵，自己一眼就能找到
+        s.big = damp(s.big || 0, s.hero > 0 ? 1 : 0, 6, dt); s.hero = (s.hero || 0) - dt
+        const size = 2.25 * (1 + s.big * 0.75) * (s.age < 0.3 ? s.age / 0.3 : 1)
         M.compose(this.v, this.q.setFromEuler(this.e), this.s.setScalar(size))
         const still = a.v < 1.5, pose = air ? 2 : phase === 'results' && race.winner === k ? 1 : still ? 1 : 0
         // 站在滚筒上脚是往回蹬的

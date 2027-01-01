@@ -65,7 +65,7 @@ class Puffs {
   add(o, color) {
     const i = this.next; this.next = (i + 1) % this.cap
     const p = this.p[i] = { life: 1, max: 1, s0: 1, s1: 3, alpha: 0.5, rot: R() * 6, wr: S(), drag: 1.5, g: -0.4, vx: 0, vy: 0, vz: 0, ...o }
-    p.max = p.life; this.c.set(color).toArray(this.col, i * 3); this.g.attributes.aC.needsUpdate = true
+    p.max = p.life; (color.isColor ? this.c.copy(color) : this.c.set(color)).toArray(this.col, i * 3); this.g.attributes.aC.needsUpdate = true
   }
   update(dt) {
     for (let i = 0; i < this.cap; i++) {

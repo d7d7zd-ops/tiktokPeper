@@ -1,17 +1,17 @@
 import { clamp } from '../util.js'
-import { FLOW, RACE, TEAM } from '../config.js'
+import { GIFTS, RACE, TEAM } from '../config.js'
 import { ICON, rollIcon } from './icons.js'
 import { S } from './i18n.js'
 
 const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d }
 // 昵称来自观众，一律当纯文本
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const glyph = (n) => esc([...n.replace(/^[_.\W]+/u, '') || n][0]?.toUpperCase() || '?')
 const avatar = (p) => `<span class="av" style="background:linear-gradient(135deg,hsl(${p.hue} 75% 58%),hsl(${(p.hue + 50) % 360} 70% 36%))">${glyph(p.name)}</span>`
 
 export class Hud {
   constructor(root, labels) {
-    this.root = root; this.cv = labels; this.g = labels.getContext('2d'); this.queue = []; this.callT = 0; this.tipT = 0; this.tipI = 0; this.last = {}
+    this.root = root; this.cv = labels; this.g = labels.getContext('2d'); this.queue = []; this.callT = 0; this.tipT = 0; this.tipI = 0; this.last = {}; this.pops = []
     this.setLang('zh')
   }
   setLang(l) {
@@ -23,7 +23,7 @@ export class Hud {
       <div class="slab b"><div class="num disp">2</div><div><b>${L.join(2)}</b><span data-k="n1"></span></div></div></div>
       <div class="papers">${[0, 1].map((t) => `<div class="paper ${t ? 'b' : ''}" data-k="pp${t}"><div class="strip"><i data-k="ps${t}"></i></div><div class="ri" data-k="ri${t}"></div><em data-k="pt${t}"></em></div>`).join('')}</div>
       <div class="prog"><div class="line"></div><div class="seat">${ICON.seat}</div><div class="mk" data-k="m0"><span>1</span></div><div class="mk b" data-k="m1"><span>2</span></div></div>
-      <div class="legend">${['like', 'small', 'mid', 'big'].map((k) => `<div>${ICON[k]}<span>${L[k]}</span></div>`).join('')}</div></div>
+      <div class="legend">${['like', ...Object.keys(GIFTS)].map((k) => `<div>${ICON[k]}<span>${L[k]}</span></div>`).join('')}</div></div>
       <div class="tops" data-k="t0"></div><div class="tops b" data-k="t1"></div>
       <div class="call disp" data-k="call"></div><div class="count disp" data-k="count"></div>
       <div class="feed"><div data-k="gifts" style="display:grid;gap:calc(var(--u)*8);justify-items:start"></div><div class="chat" data-k="chat"></div></div>
@@ -63,7 +63,31 @@ export class Hud {
     this.cd = this.k.res.querySelector('[data-cd]')
     this.k.res.classList.add('on'); this.root.classList.add('results')
   }
-  clear() { this.k.res.classList.remove('on'); this.root.classList.remove('results'); this.k.gifts.innerHTML = ''; this.callT = 0; this.k.call.className = 'call disp' }
+  /** 纸卷上方跳出的涨跌数字 */
+  delta(team, v) {
+    const n = Math.round(v * 100)
+    if (!n) return
+    const e = this.pops.find((p) => p.team === team && p.t < 0.35 && Math.sign(p.n) === Math.sign(n))
+    if (e) e.n += n; else { // 同队的数字还没飘走就往上错一行
+      const used = this.pops.filter((p) => p.team === team && p.t < 1.2).map((p) => p.row)
+      let row = 0; while (used.includes(row)) row++
+      this.pops.push({ team, n, t: 0, row })
+    }
+  }
+  drawPops(rolls, cam, w, h, u, dt) {
+    const g = this.g, v = this.v
+    this.pops = this.pops.filter((p) => (p.t += dt) < 1.7)
+    for (const p of this.pops) {
+      v.copy(rolls[p.team].root.position).project(cam)
+      if (v.z > 1) continue
+      const t = p.t, k = u * (t < 0.14 ? 0.5 + t * 5.4 : 1.25 - Math.min(0.25, (t - 0.14) * 2)), x = clamp((v.x * 0.5 + 0.5) * w, 150 * u, w - 150 * u), y = clamp((-v.y * 0.5 + 0.5) * h, h * 0.4, h * 0.57) - t * 70 * u - p.row * 118 * u
+      g.globalAlpha = clamp((1.7 - t) * 2.5); g.font = `900 ${Math.round(112 * k)}px NotoX,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
+      g.lineWidth = 18 * k; g.strokeStyle = '#16181d'; const s = (p.n > 0 ? '+' : '-') + Math.abs(p.n) + '%'
+      g.strokeText(s, x, y); g.fillStyle = p.n > 0 ? '#7dff6a' : '#ffc52e'; g.fillText(s, x, y); g.globalAlpha = 1
+    }
+  }
+  clear() {
+    this.pops = []; this.k.res.classList.remove('on'); this.root.classList.remove('results'); this.k.gifts.innerHTML = ''; this.callT = 0; this.k.call.className = 'call disp' }
   update(dt, { race, players, score, theme, phase, left }) {
     const L = this.L
     this.callT -= dt
@@ -88,7 +112,7 @@ export class Hud {
     if (phase === 'results' && this.cd) this.cd.textContent = Math.max(0, Math.ceil(left)) + 's'
   }
   /** 头顶名牌：自己、各队头号功臣、刚加入和刚出手的人 */
-  labels(riders, cam, W, H, pr, phase) {
+  labels(riders, cam, W, H, pr, phase, rolls, dt) {
     const c = this.cv, g = this.g, w = Math.round(W * pr), h = Math.round(H * pr)
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
     g.clearRect(0, 0, w, h)
@@ -96,8 +120,9 @@ export class Hud {
     const u = w / 1080, v = this.v ||= cam.position.clone(), list = []
     for (let t = 0; t < 2; t++) {
       const S = riders.slots[t].filter(Boolean), best = S.reduce((m, s) => (s.p.score > (m?.p.score || 2) ? s : m), null)
-      for (const s of S) { const pr = s.p.id === 'me' ? 9 : s === best ? 6 : s.flash > 0 ? 5 : s.age < 3.5 ? 3 : 0; if (pr) list.push([pr, s, t, s === best]) }
+      for (const s of S) { const pr = s.p.id === 'me' ? 9 : s.hero > 0 ? 8 : s === best ? 6 : s.flash > 0 ? 5 : s.age < 3.5 ? 3 : 0; if (pr) list.push([pr, s, t, s === best]) }
     }
+    this.drawPops(rolls, cam, w, h, u, dt)
     list.sort((a, b) => b[0] - a[0])
     const used = []
     for (const [, s, t, best] of list.slice(0, 14)) {
@@ -109,7 +134,7 @@ export class Hud {
       g.font = `900 ${Math.round(25 * k)}px NotoX,sans-serif`
       const tw = g.measureText(name).width, bw = tw + 52 * k, bh = 36 * k
       if (used.some(([a, b, q]) => Math.abs(a - x) < (bw + q) / 2 && Math.abs(b - y) < bh * 1.05)) { y -= bh * 1.1; if (used.some(([a, b, q]) => Math.abs(a - x) < (bw + q) / 2 && Math.abs(b - y) < bh)) continue }
-      if (y < h * 0.24) continue
+      if (y < h * 0.265) continue
       used.push([x, y, bw])
       g.fillStyle = s.p.id === 'me' ? '#16181d' : TEAM[t].hex; g.beginPath(); g.roundRect(x - bw / 2, y - bh, bw, bh, bh / 2); g.fill()
       g.beginPath(); g.moveTo(x - 7 * k, y - 1); g.lineTo(x + 7 * k, y - 1); g.lineTo(x, y + 9 * k); g.fill()

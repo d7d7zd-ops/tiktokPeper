@@ -54,6 +54,12 @@ export class Audio {
         for (const [k, v] of [[1, 0.24], [2.01, 0.13], [3.02, 0.08]]) { const o = T(430 * k, 300 * k, 0.75, { type: 'sawtooth', vol: v * 0.5, attack: 0.08 }); if (o) { o.frequency.cancelScheduledValues(0); const t = this.ctx.currentTime; o.frequency.setValueAtTime(430 * k, t); o.frequency.linearRampToValueAtTime(820 * k, t + 0.22); o.frequency.exponentialRampToValueAtTime(360 * k, t + 0.74) } }
         for (let i = 0; i < 16; i++) H(2600, 1300, 0.09, { vol: 0.22, q: 2, at: 0.8 + i * 0.27 * 0.9 }); break
       }
+      case 'throw': T(300, 900, 0.35, { type: 'triangle', vol: 0.16 }); break
+      case 'slip': T(1500, 220, 0.9, { type: 'triangle', vol: 0.26 }); H(1800, 500, 0.7, { vol: 0.2, q: 3 }); break
+      case 'suck': T(190, 70, 0.14, { vol: 0.6 }); H(500, 1600, 0.3, { vol: 0.3, q: 3 }); break
+      case 'pop': T(160, 900, 0.09, { type: 'triangle', vol: 0.5 }); T(700, 120, 0.16, { vol: 0.5, at: 0.08 }); break
+      case 'chili': H(300, 3200, 0.5, { vol: 0.5 }); H(1400, 260, 2.2, { vol: 0.45, at: 0.35, type: 'lowpass' }); T(90, 240, 0.8, { type: 'sawtooth', vol: 0.2 }); break
+      case 'cloud': H(1600, 50, 1.9, { vol: 0.9, type: 'lowpass' }); T(75, 28, 1.5, { vol: 0.6 }); H(5000, 3800, 3.5, { vol: 0.09, at: 0.4, type: 'highpass' }); break
       case 'big': T(70, 260, 1.1, { type: 'sawtooth', vol: 0.3, attack: 0.1 }); T(140, 520, 1.1, { type: 'square', vol: 0.1, attack: 0.1 }); H(200, 2600, 1.1, { vol: 0.3 }); T(95, 30, 0.9, { vol: 0.9, at: 1.05 }); H(900, 60, 0.9, { vol: 0.7, at: 1.05, type: 'lowpass' }); break
       case 'crush': T(140, 28, 0.6, { vol: 0.95 }); H(2200, 90, 0.55, { vol: 0.7, type: 'lowpass' }); T(900, 120, 0.4, { type: 'square', vol: 0.08 }); break
       case 'smash': H(1900, 300, 0.25, { vol: 0.4 * p, q: 0.8 }); for (let i = 0; i < 4; i++) T(300 + Math.random() * 500, 120, 0.08, { type: 'square', vol: 0.09 * p, at: Math.random() * 0.14 }); break

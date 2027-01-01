@@ -1,11 +1,12 @@
 import { ICON } from './icons.js'
+import { GIFTS } from '../config.js'
 import { THEMES } from '../world/themes.js'
 
 /** 主播控制台：替观众发弹幕、点赞、送礼，以及开播设置 */
 export function buildPanel(root, game) {
   const draw = () => {
     const L = game.hud.L, o = game.opt, zh = o.lang === 'zh'
-    const col = (t) => `<div class="${t ? 'bl' : 'r'}">${[['join', L.addV], ['go', L.rush], ['save', L.save], ['steal', L.grab], ['like', ICON.like + L.likes], ['small', ICON.small + L.g1], ['mid', ICON.mid + L.g2], ['big', ICON.big + L.g3]].map(([k, v]) => `<button type="button" data-a="${k}" data-t="${t}">${v}</button>`).join('')}</div>`
+    const col = (t) => `<div class="${t ? 'bl' : 'r'}">${[['join', L.addV], ['go', L.rush], ['save', L.save], ['steal', L.grab], ['like', ICON.like + L.likes], ...Object.keys(GIFTS).map((k) => [k, ICON[k] + L[k]])].map(([k, v]) => `<button type="button" data-a="${k}" data-t="${t}">${v}</button>`).join('')}</div>`
     const chk = (k, v) => `<label for="o-${k}">${v}<input type="checkbox" id="o-${k}" data-o="${k}" ${o[k] ? 'checked' : ''}></label>`
     root.innerHTML = `<h2>${L.panel}</h2><p class="sub">${L.sub}</p>
       <h3>${L.say}</h3><form><input type="text" id="say" maxlength="40" autocomplete="off" aria-label="${L.say}" placeholder="${L.ph}"><button>${L.send}</button></form>

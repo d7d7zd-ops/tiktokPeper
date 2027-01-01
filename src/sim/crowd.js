@@ -1,4 +1,5 @@
 import { clamp, rng } from '../util.js'
+import { GIFTS } from '../config.js'
 
 /* 本机模拟的直播间：一群有各自习惯的假观众，只通过公开的事件入口影响游戏。 */
 const A = ['mia', 'noodle', 'papa', 'kai', 'luna', 'big', 'tiny', 'sir', 'leo', 'zoe', 'max', 'spicy', 'lazy', 'captain', 'nina', 'otto', 'ruby', 'turbo', 'momo', 'jay', 'ivy', 'hugo', 'coco', 'finn']
@@ -54,8 +55,11 @@ export class Crowd {
     const drama = 1 + (a.paper < 0.2 ? 1.6 : 0) + clamp(gap / 40) * 1.2 + (Math.max(a.s, b.s) > 2100 ? 0.8 : 0)
     const roll = this.r()
     if (roll < 0.05 * drama * (0.35 + v.rich * 2)) {
-      const g = this.r()
-      const tier = g < 0.05 + v.rich * 0.12 ? 'big' : g < 0.33 ? 'mid' : 'small'
+      // 越贵越少见；有钱的观众更愿意往上送
+      const list = Object.keys(GIFTS), w = list.map((k) => GIFTS[k].coins ** -(0.42 - v.rich * 0.3))
+      let g = this.r() * w.reduce((a, b) => a + b), at = 0
+      while ((g -= w[at]) > 0 && at < list.length - 1) at++
+      const tier = list[at]
       const count = tier === 'small' && this.r() < 0.35 ? 2 + ((this.r() * 3) | 0) : 1
       return this.send({ type: 'gift', user, gift: tier, count })
     }

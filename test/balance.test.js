@@ -53,3 +53,23 @@ test('没纸变纸筒，补纸复活', () => {
   assert.equal(r.teams[0].mode, 'core')
   r.gift(0, 'small'); assert.equal(r.teams[0].mode, 'roll')
 })
+
+test('七种礼物各自有效，并且都会回报数字或事件', async () => {
+  const { GIFTS } = await import('../src/config.js')
+  assert.equal(Object.keys(GIFTS).length, 7)
+  const run = (tier, sec = 9) => {
+    const ev = [], r = new Race(5, (e) => ev.push(e))
+    r.start(); r.teams.forEach((a) => { a.paper = 0.6 })
+    for (let i = 0; i < 150; i++) r.step(1 / 30)
+    if (tier) r.gift(0, tier)
+    for (let i = 0; i < sec * 30; i++) r.step(1 / 30)
+    return { a: r.teams[0], b: r.teams[1], ev }
+  }
+  const base = run(null)
+  for (const t of ['small', 'plunger', 'big']) assert.ok(run(t).a.paper > base.a.paper + 0.02, t + ' 应给本队加纸')
+  for (const t of ['mid', 'plunger', 'cloud']) assert.ok(run(t).b.paper < base.b.paper - 0.02, t + ' 应让对面掉纸')
+  for (const t of ['banana', 'mid']) assert.ok(run(t).b.s < base.b.s - 5, t + ' 应让对面减速')
+  const c = run('chili'); assert.ok(c.a.s > base.a.s + 10 && c.a.paper > base.a.paper, '辣椒又快又省')
+  for (const [t, e] of [['small', 'delta'], ['banana', 'slip'], ['mid', 'delta'], ['plunger', 'plungerPop'], ['big', 'delta']]) assert.ok(run(t).ev.includes(e), t)
+  const s = run('banana', 15); assert.equal(s.b.yaw, 0) // 转完要回正
+})
